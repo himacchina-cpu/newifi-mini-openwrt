@@ -1,0 +1,26 @@
+#!/bin/sh
+
+# IPv6 兜底
+(
+  for i in 1 2 3 4 5 6; do
+    sleep 2
+    for d in /proc/sys/net/ipv6/conf/*/disable_ipv6; do
+      echo 1 > "$d" 2>/dev/null
+    done
+  done
+) &
+
+# usbwan 兜底：仅在 usb0 或 eth1 网卡已出现且无 IPv4 时才 ifup
+(
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 3
+    if [ ! -d /sys/class/net/usb0 ] && [ ! -d /sys/class/net/eth1 ]; then
+      continue
+    fi
+    if ip -4 addr show dev usb0 2>/dev/null | awk '/inet /{f=1} END{exit !f}'; then exit 0; fi
+    if ip -4 addr show dev eth1 2>/dev/null | awk '/inet /{f=1} END{exit !f}'; then exit 0; fi
+    ifup usbwan >/dev/null 2>&1
+  done
+) &
+
+exit 0
