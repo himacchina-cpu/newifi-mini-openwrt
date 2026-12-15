@@ -1,0 +1,103 @@
+#!/bin/sh
+
+# 1. 设置 root 密码为 root
+printf "root\nroot\n" | passwd root >/dev/null 2>&1
+
+# 2. 网络配置：LAN 192.168.123.1，关闭 IPv6，新增 usbwan
+uci set network.lan.ipaddr='192.168.123.1'
+uci set network.lan.ipv6='0'
+uci -q delete network.globals.ula_prefix
+uci -q delete network.wan6
+uci set network.wan.disabled='1'
+
+uci set network.usbwan=interface
+uci set network.usbwan.proto='dhcp'
+uci set network.usbwan.device='usb0'
+uci set network.usbwan.ipv6='0'
+uci set network.usbwan.metric='10'
+uci commit network
+
+# 3. DHCP 与 域名黑名单 (25 条 Tesla + 9 条 DoH)
+uci set dhcp.lan.dhcpv6='disabled'
+uci set dhcp.lan.ra='disabled'
+uci set dhcp.lan.ndp='disabled'
+
+for dom in \
+  auth.tesla.cn \
+  owner-api.vn.cloud.tesla.cn \
+  hermes-prd.vn.cloud.tesla.cn \
+  api-prd.vn.cloud.tesla.cn \
+  signaling.vn.cloud.tesla.cn \
+  ownership.tesla.cn \
+  api-ap-prd.vn.cloud.tesla.cn \
+  hermes-x2-api.prd.vn.cloud.tesla.cn \
+  vehicle-files.prd.cnn1.vn.cloud.tesla.cn \
+  vehicle-files.prd.cn1.vn.cloud.tesla.cn \
+  telemetry-prd.vn.cloud.tesla.cn \
+  hermes-stream-prd.vn.cloud.tesla.cn \
+  apigateway-x2-trigger.tesla.cn \
+  upgrade.vn.cloud.tesla.cn \
+  firmware.tesla.cn \
+  www.tesla.cn \
+  auth.tesla.com \
+  fleet-api.prd.cn.vn.cloud.tesla.cn \
+  fleet-auth.prd.vn.cloud.tesla.com \
+  mothership.vn.cloud.tesla.cn \
+  mothership.vn.teslamotors.com \
+  str01-prd.tesla.services.vn.cloud.tesla.cn \
+  str02-prd.tesla.services.vn.cloud.tesla.cn \
+  str03-prd.tesla.services.vn.cloud.tesla.cn \
+  tesla-hermes-snapshot-motors.s3.cn-north-1.amazonaws.com.cn \
+  cloudflare-dns.com \
+  dns.google \
+  dns.quad9.net \
+  dns.adguard-dns.com \
+  dns.adguard.com \
+  dns.nextdns.io \
+  doh.pub \
+  dns.alidns.com \
+  doh.dnspod.cn
+do
+  uci add_list dhcp.@dnsmasq[0].address="/$dom/"
+done
+uci commit dhcp
+
+# 4. 防火墙：usbwan 加入 wan 区域、移除 IPv6 规则、开启流卸载、强制本地 DNS 与 DoH/DoT 拦截
+uci set firewall.@defaults[0].flow_offloading='1'
+uci set firewall.@zone[1].network='wan usbwan'
+
+for idx in $(uci show firewall | grep "\.family='ipv6'" | cut -d'[' -f2 | cut -d']' -f1 | sort -rn); do
+  uci -q delete "firewall.@rule[$idx]"
+done
+
+uci set firewall.dnsforce=redirect
+uci set firewall.dnsforce.name='DNS-Force-Local'
+uci set firewall.dnsforce.src='lan'
+uci set firewall.dnsforce.src_dport='53'
+uci set firewall.dnsforce.dest_port='53'
+uci set firewall.dnsforce.proto='tcp udp'
+uci set firewall.dnsforce.target='DNAT'
+
+uci set firewall.fwuser=include
+uci set firewall.fwuser.path='/etc/firewall.user'
+uci set firewall.fwuser.reload='1'
+uci commit firewall
+
+# 5. uhttpd：移除 IPv6 监听
+uci -q del_list uhttpd.main.listen_http='[::]:80'
+uci -q del_list uhttpd.main.listen_https='[::]:443'
+uci commit uhttpd
+
+# 6. 系统与指示灯：INTERNET 灯绑定 usb0
+uci set system.led_internet=led
+uci set system.led_internet.name='INTERNET'
+uci set system.led_internet.sysfs='blue:internet'
+uci set system.led_internet.trigger='netdev'
+uci set system.led_internet.mode='link tx rx'
+uci set system.led_internet.dev='usb0'
+uci commit system
+
+# 7. 禁用冗余开机服务
+/etc/init.d/ucitrack disable 2>/dev/null || true
+
+exit 0
