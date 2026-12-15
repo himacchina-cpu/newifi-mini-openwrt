@@ -1,0 +1,45 @@
+name: Build Newifi Mini Fast OpenWrt
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libncurses5-dev gawk git subversion \
+            libssl-dev gettext unzip zlib1g-dev file python3 wget xz-utils
+
+      - name: Download OpenWrt 21.02.7 ImageBuilder
+        run: |
+          wget -q https://downloads.openwrt.org/releases/21.02.7/targets/ramips/mt7620/openwrt-imagebuilder-21.02.7-ramips-mt7620.Linux-x86_64.tar.xz
+          tar -xf openwrt-imagebuilder-21.02.7-ramips-mt7620.Linux-x86_64.tar.xz
+          mv openwrt-imagebuilder-21.02.7-ramips-mt7620.Linux-x86_64 imagebuilder
+
+      - name: Build sysupgrade firmware
+        run: |
+          cd imagebuilder
+          chmod +x ../files/etc/rc.local ../files/etc/firewall.user ../files/etc/uci-defaults/99-car-router
+          make image PROFILE="lenovo_newifi-y1" \
+            PACKAGES="kmod-mt76x2 kmod-usb-ehci kmod-usb-ohci kmod-usb2 \
+                      kmod-usb-net-rndis kmod-usb-net-cdc-ether kmod-usb-net-cdc-ncm usb-modeswitch \
+                      luci luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn kmod-ipt-offload \
+                      -kmod-rt2800-soc -kmod-rt2800-lib -kmod-rt2800-mmio -kmod-rt2x00-lib -kmod-rt2x00-mmio \
+                      -ppp -ppp-mod-pppoe -kmod-ppp -kmod-pppoe -kmod-pppox \
+                      -odhcpd-ipv6only -odhcp6c -ip6tables -kmod-ip6tables -kmod-nf-ipt6 -kmod-nf-conntrack6 -luci-proto-ipv6 \
+                      -kmod-usb-storage -kmod-scsi-core -haveged" \
+            FILES="../files"
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: newifi-mini-openwrt-21.02.7-fast-5g
+          path: imagebuilder/bin/targets/ramips/mt7620/*sysupgrade.bin
