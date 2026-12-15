@@ -1,0 +1,45 @@
+# DoT/DoH 封锁 —— 使用 iptables-restore 单次批量加载
+iptables-restore --noflush << 'RULES'
+*filter
+:BLOCK_DOH - [0:0]
+-F BLOCK_DOH
+-A BLOCK_DOH -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 1.1.1.1 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 1.1.1.1 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 1.0.0.1 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 1.0.0.1 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 8.8.8.8 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 8.8.8.8 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 8.8.4.4 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 8.8.4.4 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 9.9.9.9 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 9.9.9.9 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 149.112.112.112 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 149.112.112.112 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 208.67.222.222 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 208.67.222.222 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 208.67.220.220 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 208.67.220.220 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 94.140.14.14 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 94.140.14.14 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 94.140.15.15 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 94.140.15.15 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 223.5.5.5 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 223.5.5.5 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 223.6.6.6 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 223.6.6.6 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 119.29.29.29 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 119.29.29.29 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 182.254.116.116 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 182.254.116.116 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 180.76.76.76 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 180.76.76.76 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 114.114.114.114 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 114.114.114.114 -p tcp --dport 853 -j DROP
+-A BLOCK_DOH -d 114.114.115.115 -p tcp --dport 443 -j DROP
+-A BLOCK_DOH -d 114.114.115.115 -p tcp --dport 853 -j DROP
+COMMIT
+RULES
+
+iptables -t filter -C FORWARD -j BLOCK_DOH 2>/dev/null || \
+  iptables -t filter -I FORWARD -j BLOCK_DOH
