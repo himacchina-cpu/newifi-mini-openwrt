@@ -88,16 +88,26 @@ uci -q del_list uhttpd.main.listen_http='[::]:80'
 uci -q del_list uhttpd.main.listen_https='[::]:443'
 uci commit uhttpd
 
-# 6. 系统与指示灯：INTERNET 灯绑定 usb0
+# 6. 系统与指示灯：INTERNET 和 USB 灯绑定 usb0
 uci set system.led_internet=led
 uci set system.led_internet.name='INTERNET'
 uci set system.led_internet.sysfs='blue:internet'
 uci set system.led_internet.trigger='netdev'
 uci set system.led_internet.mode='link tx rx'
 uci set system.led_internet.dev='usb0'
+
+uci set system.led_usb=led
+uci set system.led_usb.name='USB'
+uci set system.led_usb.sysfs='blue:usb'
+uci set system.led_usb.trigger='netdev'
+uci set system.led_usb.mode='link tx rx'
+uci set system.led_usb.dev='usb0'
 uci commit system
 
 # 7. 禁用冗余开机服务
 /etc/init.d/ucitrack disable 2>/dev/null || true
+/etc/init.d/cron disable 2>/dev/null || true
+/etc/init.d/sysntpd disable 2>/dev/null || true
+/etc/init.d/gpio_switch disable 2>/dev/null || true
 
 exit 0
