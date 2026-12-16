@@ -31,15 +31,16 @@ jobs:
           make image PROFILE="lenovo_newifi-y1" \
             PACKAGES="kmod-mt76x2 kmod-usb-ehci kmod-usb-ohci kmod-usb2 \
                       kmod-usb-net-rndis kmod-usb-net-cdc-ether kmod-usb-net-cdc-ncm usb-modeswitch \
-                      luci luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn kmod-ipt-offload \
+                      kmod-ipt-offload hostapd-basic-wolfssl \
+                      -wpad-basic-wolfssl -opkg -urngd \
                       -kmod-rt2800-soc -kmod-rt2800-lib -kmod-rt2800-mmio -kmod-rt2x00-lib -kmod-rt2x00-mmio \
                       -ppp -ppp-mod-pppoe -kmod-ppp -kmod-pppoe -kmod-pppox \
-                      -odhcpd-ipv6only -odhcp6c -ip6tables -kmod-ip6tables -kmod-nf-ipt6 -kmod-nf-conntrack6 -luci-proto-ipv6 \
+                      -odhcpd-ipv6only -odhcp6c -ip6tables -kmod-ip6tables -kmod-nf-ipt6 -kmod-nf-conntrack6 \
                       -kmod-usb-storage -kmod-scsi-core -haveged" \
             FILES="../files"
 
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v4
         with:
-          name: newifi-mini-openwrt-21.02.7-fast-5g
+          name: newifi-mini-openwrt-21.02.7-ultra-5g
           path: imagebuilder/bin/targets/ramips/mt7620/*sysupgrade.bin
