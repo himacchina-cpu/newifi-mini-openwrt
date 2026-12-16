@@ -140,5 +140,7 @@ fi
 /etc/init.d/cron disable 2>/dev/null || true
 /etc/init.d/sysntpd disable 2>/dev/null || true
 /etc/init.d/gpio_switch disable 2>/dev/null || true
+/etc/init.d/sysfixtime disable 2>/dev/null || true
+/etc/init.d/bootcount disable 2>/dev/null || true
 
 exit 0
