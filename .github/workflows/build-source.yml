@@ -1,0 +1,90 @@
+name: Build Newifi Mini OpenWrt 21.02.7 From Source
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ccache ecj fastjar file g++ gawk \
+            gettext git java-propose-classpath libelf-dev libncurses5-dev \
+            libncursesw5-dev libssl-dev python2.7-dev python3 python3-distutils \
+            python3-setuptools python3-dev rsync subversion swig time unzip \
+            wget xsltproc zlib1g-dev
+
+      - name: Clone OpenWrt v21.02.7 source
+        run: |
+          git clone --depth 1 --branch v21.02.7 https://github.com/openwrt/openwrt.git openwrt
+          cd openwrt
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Apply kernel quiet bootargs and performance config
+        run: |
+          cd openwrt
+          # Add quiet to DTS bootargs to eliminate slow 115200bps UART printk overhead during boot
+          sed -i 's/console=ttyS0,115200/console=ttyS0,115200 quiet/g' target/linux/ramips/dts/mt7620a_lenovo_newifi-y1.dts
+
+          cat << 'EOF' > .config
+          CONFIG_TARGET_ramips=y
+          CONFIG_TARGET_ramips_mt7620=y
+          CONFIG_TARGET_ramips_mt7620_DEVICE_lenovo_newifi-y1=y
+          CONFIG_KERNEL_CC_OPTIMIZE_FOR_PERFORMANCE=y
+          CONFIG_PACKAGE_hostapd-basic-wolfssl=y
+          # CONFIG_PACKAGE_wpad-basic-wolfssl is not set
+          # CONFIG_PACKAGE_opkg is not set
+          # CONFIG_PACKAGE_urngd is not set
+          # CONFIG_PACKAGE_ppp is not set
+          # CONFIG_PACKAGE_ppp-mod-pppoe is not set
+          # CONFIG_PACKAGE_kmod-ppp is not set
+          # CONFIG_PACKAGE_kmod-pppoe is not set
+          # CONFIG_PACKAGE_kmod-pppox is not set
+          # CONFIG_PACKAGE_odhcpd-ipv6only is not set
+          # CONFIG_PACKAGE_odhcp6c is not set
+          # CONFIG_PACKAGE_ip6tables is not set
+          # CONFIG_PACKAGE_kmod-ip6tables is not set
+          # CONFIG_PACKAGE_kmod-nf-ipt6 is not set
+          # CONFIG_PACKAGE_kmod-nf-conntrack6 is not set
+          # CONFIG_PACKAGE_kmod-rt2800-soc is not set
+          # CONFIG_PACKAGE_kmod-usb-storage is not set
+          # CONFIG_PACKAGE_kmod-scsi-core is not set
+          CONFIG_PACKAGE_kmod-mt76x2=y
+          CONFIG_PACKAGE_kmod-usb-ehci=y
+          CONFIG_PACKAGE_kmod-usb-ohci=y
+          CONFIG_PACKAGE_kmod-usb2=y
+          CONFIG_PACKAGE_kmod-usb-net-rndis=y
+          CONFIG_PACKAGE_kmod-usb-net-cdc-ether=y
+          CONFIG_PACKAGE_kmod-usb-net-cdc-ncm=y
+          CONFIG_PACKAGE_usb-modeswitch=y
+          CONFIG_PACKAGE_kmod-ipt-offload=y
+          EOF
+          make defconfig
+
+          # Copy custom files overlay
+          mkdir -p files
+          cp -a ../files/* files/
+          chmod +x files/etc/rc.local files/etc/firewall.user files/etc/uci-defaults/99-car-router \
+            files/etc/hotplug.d/net/99-usb-led files/etc/hotplug.d/iface/99-usb-led
+
+      - name: Download source packages
+        run: |
+          cd openwrt
+          make download -j$(nproc)
+
+      - name: Compile OpenWrt firmware
+        run: |
+          cd openwrt
+          make -j$(nproc) V=s
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: newifi-mini-openwrt-21.02.7-source-fast
+          path: openwrt/bin/targets/ramips/mt7620/*sysupgrade.bin
