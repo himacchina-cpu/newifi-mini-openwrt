@@ -29,8 +29,8 @@ jobs:
       - name: Apply kernel quiet bootargs and performance config
         run: |
           cd openwrt
-          # Add quiet to DTS bootargs to eliminate slow 115200bps UART printk overhead during boot
-          sed -i 's/console=ttyS0,115200/console=ttyS0,115200 quiet/g' target/linux/ramips/dts/mt7620a_lenovo_newifi-y1.dts
+          # Add quiet to all ramips DTS/DTSI bootargs (including mt7620a.dtsi)
+          sed -i 's/console=ttyS0,115200/console=ttyS0,115200 quiet/g' target/linux/ramips/dts/*.dts*
 
           cat << 'EOF' > .config
           CONFIG_TARGET_ramips=y
