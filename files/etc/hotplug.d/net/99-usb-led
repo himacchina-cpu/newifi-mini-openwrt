@@ -1,0 +1,16 @@
+#!/bin/sh
+case "$INTERFACE" in
+  usb0|eth1|wwan0)
+    if [ "$ACTION" = "add" ]; then
+      for l in blue:usb blue:internet; do
+        [ -d "/sys/class/leds/$l" ] && {
+          echo netdev > "/sys/class/leds/$l/trigger" 2>/dev/null
+          echo "$INTERFACE" > "/sys/class/leds/$l/device_name" 2>/dev/null
+          echo 1 > "/sys/class/leds/$l/link" 2>/dev/null
+          echo 1 > "/sys/class/leds/$l/tx" 2>/dev/null
+          echo 1 > "/sys/class/leds/$l/rx" 2>/dev/null
+        }
+      done
+    fi
+    ;;
+esac
