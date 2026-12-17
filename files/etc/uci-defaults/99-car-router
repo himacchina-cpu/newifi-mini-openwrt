@@ -156,8 +156,6 @@ set_svc_start() {
     /etc/init.d/"$svc" enable 2>/dev/null || true
   fi
 }
-set_svc_start wpad 11
-set_svc_start network 12
 set_svc_start sysctl 13
 set_svc_start log 14
 set_svc_start firewall 18
@@ -166,6 +164,49 @@ set_svc_start system 91
 set_svc_start usbmode 92
 set_svc_start dnsmasq 93
 set_svc_start urandom_seed 97
+
+# wpad 与 network 改为由 /etc/init.d/boot 末尾并行拉起，移除 rc.d 重复启动项
+/etc/init.d/wpad disable 2>/dev/null || true
+/etc/init.d/network disable 2>/dev/null || true
+
+# 11. /etc/init.d/boot 末尾并行预热 CN 监管域并启动 wpad + network
+if [ -f /etc/init.d/boot ] && ! grep -q 'iw reg set CN' /etc/init.d/boot; then
+  awk '
+    /\/sbin\/reload_config/ {
+      print
+      print ""
+      print "\t# pre-warm regulatory country in background (speeds up hostapd COUNTRY_UPDATE)"
+      print "\t( /usr/sbin/iw reg set CN 2>/dev/null & )"
+      print ""
+      print "\t# start wpad + network in parallel (skip per-script procd dispatch delay)"
+      print "\t/etc/init.d/wpad start &"
+      print "\t/etc/init.d/network start &"
+      print "\twait"
+      next
+    }
+    { print }
+  ' /etc/init.d/boot > /tmp/boot.new && mv /tmp/boot.new /etc/init.d/boot && chmod +x /etc/init.d/boot
+fi
+
+# 12. 简化 /etc/init.d/network 的 init_switch() 为空操作（交换机由 netifd 统一配置）
+if [ -f /etc/init.d/network ] && grep -q 'include /lib/network' /etc/init.d/network; then
+  awk '
+    /^init_switch\(\)/ {
+      print "init_switch() {"
+      print "\t:"
+      print "}"
+      in_sw=1
+      next
+    }
+    {
+      if (in_sw) {
+        if (/^\}/) in_sw=0
+        next
+      }
+      print
+    }
+  ' /etc/init.d/network > /tmp/network.new && mv /tmp/network.new /etc/init.d/network && chmod +x /etc/init.d/network
+fi
 
 # 10. 优化 dnsmasq：取消开机 BOOT=1 跳过 DHCP，并加 guard 防止 wlan0 入桥触发多余重启
 if [ -f /etc/init.d/dnsmasq ] && ! grep -q 'EXTRA_COMMANDS="guard"' /etc/init.d/dnsmasq; then
