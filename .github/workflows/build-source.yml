@@ -70,6 +70,9 @@ jobs:
           # Copy custom files overlay
           mkdir -p files
           cp -a ../files/* files/
+          # Pad SquashFS with ~9.2MB incompressible data so rootfs_data shrinks from 11.3MB to ~2MB
+          mkdir -p files/usr/share
+          dd if=/dev/urandom of=files/usr/share/.pad bs=1024 count=9400
           chmod +x files/etc/rc.local files/etc/firewall.user files/etc/uci-defaults/99-car-router \
             files/etc/hotplug.d/net/98-car-wan files/etc/hotplug.d/net/99-usb-led files/etc/hotplug.d/iface/99-usb-led
 
