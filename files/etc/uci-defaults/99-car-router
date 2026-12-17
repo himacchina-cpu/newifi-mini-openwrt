@@ -156,8 +156,10 @@ set_svc_start() {
     /etc/init.d/"$svc" enable 2>/dev/null || true
   fi
 }
-set_svc_start wpad 13
-set_svc_start network 14
+set_svc_start wpad 11
+set_svc_start network 12
+set_svc_start sysctl 13
+set_svc_start log 14
 set_svc_start firewall 18
 set_svc_start dropbear 90
 set_svc_start system 91
