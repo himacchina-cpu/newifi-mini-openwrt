@@ -29,6 +29,7 @@ uci commit network
 uci set dhcp.lan.dhcpv6='disabled'
 uci set dhcp.lan.ra='disabled'
 uci set dhcp.lan.ndp='disabled'
+uci set dhcp.lan.force='1'
 
 for dom in \
   auth.tesla.cn \
@@ -163,5 +164,46 @@ set_svc_start system 91
 set_svc_start usbmode 92
 set_svc_start dnsmasq 93
 set_svc_start urandom_seed 97
+
+# 10. 优化 dnsmasq：取消开机 BOOT=1 跳过 DHCP，并加 guard 防止 wlan0 入桥触发多余重启
+if [ -f /etc/init.d/dnsmasq ] && ! grep -q 'EXTRA_COMMANDS="guard"' /etc/init.d/dnsmasq; then
+  awk '
+    /^PROG=\/usr\/sbin\/dnsmasq$/ {
+      print
+      print "EXTRA_COMMANDS=\"guard\""
+      next
+    }
+    /^add_interface_trigger\(\)$/ {
+      print "guard()"
+      print "{"
+      print "\tlocal lan_ip subnet"
+      print "\tlan_ip=$(uci -q get network.lan.ipaddr)"
+      print "\tsubnet=\"${lan_ip%.*}.\""
+      print "\tif pidof dnsmasq >/dev/null 2>&1 && grep -q \"^dhcp-range=set:lan,${subnet}\" /var/etc/dnsmasq.conf.* 2>/dev/null; then"
+      print "\t\treturn 0"
+      print "\tfi"
+      print "\treload \"$@\""
+      print "}"
+      print ""
+      in_trig=1
+    }
+    /^boot\(\)$/ {
+      in_boot=1
+    }
+    {
+      if (in_trig && /\/etc\/init\.d\/dnsmasq reload/) {
+        sub(/\/etc\/init\.d\/dnsmasq reload/, "/etc/init.d/dnsmasq guard")
+      }
+      if (in_trig && /^\}/) in_trig=0
+      if (in_boot && /^\tBOOT=1$/) {
+        print "\tif pidof dnsmasq >/dev/null 2>&1 && grep -q \"^dhcp-range=\" /var/etc/dnsmasq.conf.* 2>/dev/null; then return 0; fi"
+        print "\t# BOOT=1"
+        in_boot=0
+        next
+      }
+      print
+    }
+  ' /etc/init.d/dnsmasq > /tmp/dnsmasq.new && mv /tmp/dnsmasq.new /etc/init.d/dnsmasq && chmod +x /etc/init.d/dnsmasq
+fi
 
 exit 0
