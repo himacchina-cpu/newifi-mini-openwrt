@@ -13,4 +13,13 @@ case "$INTERFACE" in
       done
     fi
     ;;
+  wlan0)
+    if [ "$ACTION" = "add" ] && [ -d /sys/class/leds/blue:wifi5g ]; then
+      echo netdev > /sys/class/leds/blue:wifi5g/trigger 2>/dev/null
+      echo wlan0 > /sys/class/leds/blue:wifi5g/device_name 2>/dev/null
+      echo 1 > /sys/class/leds/blue:wifi5g/link 2>/dev/null
+      echo 1 > /sys/class/leds/blue:wifi5g/tx 2>/dev/null
+      echo 1 > /sys/class/leds/blue:wifi5g/rx 2>/dev/null
+    fi
+    ;;
 esac
