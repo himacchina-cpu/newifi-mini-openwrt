@@ -143,4 +143,23 @@ fi
 /etc/init.d/sysfixtime disable 2>/dev/null || true
 /etc/init.d/bootcount disable 2>/dev/null || true
 
+# 9. 优化开机服务顺序（wpad/network 前移，dropbear 后移）
+set_svc_start() {
+  local svc="$1"
+  local prio="$2"
+  if [ -f "/etc/init.d/$svc" ]; then
+    sed -i "s/^START=.*/START=$prio/" "/etc/init.d/$svc"
+    /etc/init.d/"$svc" disable 2>/dev/null || true
+    /etc/init.d/"$svc" enable 2>/dev/null || true
+  fi
+}
+set_svc_start wpad 13
+set_svc_start network 14
+set_svc_start system 17
+set_svc_start firewall 18
+set_svc_start dnsmasq 21
+set_svc_start usbmode 22
+set_svc_start dropbear 90
+set_svc_start urandom_seed 97
+
 exit 0
