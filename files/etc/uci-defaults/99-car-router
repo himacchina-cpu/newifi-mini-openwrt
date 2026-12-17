@@ -158,10 +158,10 @@ set_svc_start() {
 set_svc_start wpad 13
 set_svc_start network 14
 set_svc_start firewall 18
-set_svc_start dnsmasq 21
 set_svc_start dropbear 90
 set_svc_start system 91
 set_svc_start usbmode 92
+set_svc_start dnsmasq 93
 set_svc_start urandom_seed 97
 
 exit 0
