@@ -100,9 +100,10 @@ uci -q del_list uhttpd.main.listen_http='[::]:80'
 uci -q del_list uhttpd.main.listen_https='[::]:443'
 uci commit uhttpd
 
-# 6. 系统与指示灯：移除静态 USB/INTERNET 绑定，完全由 99-usb-led 热插拔按实际在线网卡（usb0/eth1）动态管理，避免 S96led 中途覆盖熄灭
+# 6. 系统与指示灯：移除静态 USB/INTERNET/WIFI5G 绑定，完全由 99-usb-led 热插拔按实际在线网卡（usb0/eth1/wlan0）动态管理，避免 S96led 中途重置闪烁
 uci -q delete system.led_internet
 uci -q delete system.led_usb
+uci -q delete system.led_wifi5g
 uci commit system
 
 # 7. 添加中兴 F31 Pro (19d2:0548 -> 0581) 模式切换规则
