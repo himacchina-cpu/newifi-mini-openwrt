@@ -100,20 +100,9 @@ uci -q del_list uhttpd.main.listen_http='[::]:80'
 uci -q del_list uhttpd.main.listen_https='[::]:443'
 uci commit uhttpd
 
-# 6. 系统与指示灯：INTERNET 和 USB 灯默认绑定 eth1（插手机时由热插拔自动切换 usb0）
-uci set system.led_internet=led
-uci set system.led_internet.name='INTERNET'
-uci set system.led_internet.sysfs='blue:internet'
-uci set system.led_internet.trigger='netdev'
-uci set system.led_internet.mode='link tx rx'
-uci set system.led_internet.dev='eth1'
-
-uci set system.led_usb=led
-uci set system.led_usb.name='USB'
-uci set system.led_usb.sysfs='blue:usb'
-uci set system.led_usb.trigger='netdev'
-uci set system.led_usb.mode='link tx rx'
-uci set system.led_usb.dev='eth1'
+# 6. 系统与指示灯：移除静态 USB/INTERNET 绑定，完全由 99-usb-led 热插拔按实际在线网卡（usb0/eth1）动态管理，避免 S96led 中途覆盖熄灭
+uci -q delete system.led_internet
+uci -q delete system.led_usb
 uci commit system
 
 # 7. 添加中兴 F31 Pro (19d2:0548 -> 0581) 模式切换规则
