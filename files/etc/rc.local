@@ -1,6 +1,5 @@
 #!/bin/sh
 
-# IPv6 兜底
 (
   for i in 1 2 3 4 5 6; do
     sleep 2
@@ -10,32 +9,46 @@
   done
 ) &
 
-# usbwan / LED 兜底：等待 S96led 完成后确保指示灯绑定到当前在线的 USB 网卡，并确保拨号
 (
-  sleep 4
-  for d in usb0 eth1 wwan0; do
-    if [ -d "/sys/class/net/$d" ]; then
-      for l in blue:usb blue:internet; do
-        [ -d "/sys/class/leds/$l" ] && {
-          echo netdev > "/sys/class/leds/$l/trigger" 2>/dev/null
-          echo "$d" > "/sys/class/leds/$l/device_name" 2>/dev/null
-          echo 1 > "/sys/class/leds/$l/link" 2>/dev/null
-          echo 1 > "/sys/class/leds/$l/tx" 2>/dev/null
-          echo 1 > "/sys/class/leds/$l/rx" 2>/dev/null
-        }
-      done
-    fi
+  for i in $(seq 1 30); do
+    ip link show wlan0 2>/dev/null | grep -q "UP" && break
+    sleep 1
   done
-  for i in 1 2 3 4 5 6 7 8 9 10; do
-    sleep 3
-    if [ ! -d /sys/class/net/usb0 ] && [ ! -d /sys/class/net/eth1 ]; then
-      continue
-    fi
-    if ip -4 addr show dev usb0 2>/dev/null | awk '/inet /{f=1} END{exit !f}'; then exit 0; fi
-    if ip -4 addr show dev eth1 2>/dev/null | awk '/inet /{f=1} END{exit !f}'; then exit 0; fi
-    [ -d /sys/class/net/usb0 ] && ifup usbwan >/dev/null 2>&1
-    [ -d /sys/class/net/eth1 ] && ifup usbwan2 >/dev/null 2>&1
-  done
+
+  grep -q '^dhcp-range=' /var/etc/dnsmasq.conf.* 2>/dev/null || /etc/init.d/dnsmasq restart >/dev/null 2>&1
+
+  /etc/init.d/usbmode start >/dev/null 2>&1
+  sleep 2
+
+  bind_led() {
+    local dev="$1"
+    for l in blue:usb blue:internet; do
+      [ -d "/sys/class/leds/$l" ] && {
+        echo netdev > "/sys/class/leds/$l/trigger" 2>/dev/null
+        echo "$dev" > "/sys/class/leds/$l/device_name" 2>/dev/null
+        echo 1 > "/sys/class/leds/$l/link" 2>/dev/null
+        echo 1 > "/sys/class/leds/$l/tx" 2>/dev/null
+        echo 1 > "/sys/class/leds/$l/rx" 2>/dev/null
+      }
+    done
+  }
+
+  ensure_wan() {
+    local iface="$1"
+    local dev="$2"
+    [ -d "/sys/class/net/$dev" ] || return 0
+    bind_led "$dev"
+    local st
+    st=$(ifstatus "$iface" 2>/dev/null)
+    echo "$st" | grep -qE '"(up|pending)": true' && return 0
+    ifup "$iface" >/dev/null 2>&1
+  }
+
+  ensure_wan usbwan usb0
+  ensure_wan usbwan2 eth1
+  sleep 6
+  ensure_wan usbwan usb0
+  ensure_wan usbwan2 eth1
 ) &
 
 exit 0
