@@ -71,7 +71,7 @@ jobs:
           mkdir -p files
           cp -a ../files/* files/
           chmod +x files/etc/rc.local files/etc/firewall.user files/etc/uci-defaults/99-car-router \
-            files/etc/hotplug.d/net/99-usb-led files/etc/hotplug.d/iface/99-usb-led
+            files/etc/hotplug.d/net/98-car-wan files/etc/hotplug.d/net/99-usb-led files/etc/hotplug.d/iface/99-usb-led
 
       - name: Download source packages
         run: |
