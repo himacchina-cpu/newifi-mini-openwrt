@@ -1,0 +1,3 @@
+if ip link show wlan0 2>/dev/null | grep -q "UP"; then
+  /etc/init.d/usbmode start
+fi
