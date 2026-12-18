@@ -2,6 +2,12 @@
 [ "$ACTION" = "add" ] || exit 0
 ip link show wlan0 2>/dev/null | grep -q "UP" || exit 0
 case "$INTERFACE" in
-  usb0) ifup usbwan >/dev/null 2>&1 & ;;
-  eth1) ifup usbwan2 >/dev/null 2>&1 & ;;
+  usb0)
+    ifup usbwan >/dev/null 2>&1 &
+    ifup usbwan6 >/dev/null 2>&1 &
+    ;;
+  eth1)
+    ifup usbwan2 >/dev/null 2>&1 &
+    ifup usbwan2_6 >/dev/null 2>&1 &
+    ;;
 esac
