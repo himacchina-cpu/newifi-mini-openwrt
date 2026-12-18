@@ -1,0 +1,19 @@
+#!/bin/sh
+[ "$ACTION" = "ifup" ] || exit 0
+case "$INTERFACE" in
+  usbwan|usbwan2)
+    dev="$DEVICE"
+    [ -z "$dev" ] && dev=$(uci -q get "network.$INTERFACE.device")
+    [ -n "$dev" ] && [ -d "/sys/class/net/$dev" ] && {
+      for l in blue:usb blue:internet; do
+        [ -d "/sys/class/leds/$l" ] && {
+          echo netdev > "/sys/class/leds/$l/trigger" 2>/dev/null
+          echo "$dev" > "/sys/class/leds/$l/device_name" 2>/dev/null
+          echo 1 > "/sys/class/leds/$l/link" 2>/dev/null
+          echo 1 > "/sys/class/leds/$l/tx" 2>/dev/null
+          echo 1 > "/sys/class/leds/$l/rx" 2>/dev/null
+        }
+      done
+    }
+    ;;
+esac
