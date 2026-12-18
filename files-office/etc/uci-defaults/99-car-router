@@ -24,12 +24,28 @@ uci set network.usbwan.ipv6='1'
 uci set network.usbwan.metric='10'
 uci set network.usbwan.auto='0'
 
+uci set network.usbwan6=interface
+uci set network.usbwan6.proto='dhcpv6'
+uci set network.usbwan6.device='usb0'
+uci set network.usbwan6.reqaddress='try'
+uci set network.usbwan6.reqprefix='auto'
+uci set network.usbwan6.sourcefilter='0'
+uci set network.usbwan6.auto='0'
+
 uci set network.usbwan2=interface
 uci set network.usbwan2.proto='dhcp'
 uci set network.usbwan2.device='eth1'
 uci set network.usbwan2.ipv6='1'
 uci set network.usbwan2.metric='20'
 uci set network.usbwan2.auto='0'
+
+uci set network.usbwan2_6=interface
+uci set network.usbwan2_6.proto='dhcpv6'
+uci set network.usbwan2_6.device='eth1'
+uci set network.usbwan2_6.reqaddress='try'
+uci set network.usbwan2_6.reqprefix='auto'
+uci set network.usbwan2_6.sourcefilter='0'
+uci set network.usbwan2_6.auto='0'
 uci commit network
 
 # 3. DHCP 与 IPv6 (无黑名单，保留 force=1 快速启动)
@@ -37,12 +53,13 @@ uci set dhcp.lan.dhcpv6='server'
 uci set dhcp.lan.ra='server'
 uci set dhcp.lan.ndp='disabled'
 uci set dhcp.lan.ra_management='1'
+uci set dhcp.lan.ra_default='1'
 uci set dhcp.lan.force='1'
 uci commit dhcp
 
-# 4. 防火墙：wan/usbwan/usbwan2 加入 wan 区域并开启流卸载与 NAT，放行 mDNS/SSDP 组播
+# 4. 防火墙：wan/usbwan/usbwan6/usbwan2/usbwan2_6 加入 wan 区域并开启流卸载与 NAT，放行 mDNS/SSDP 组播
 uci set firewall.@defaults[0].flow_offloading='1'
-uci set firewall.@zone[1].network='wan usbwan usbwan2'
+uci set firewall.@zone[1].network='wan usbwan usbwan6 usbwan2 usbwan2_6'
 uci set firewall.@zone[1].masq='1'
 
 uci set firewall.mdns_in=rule
