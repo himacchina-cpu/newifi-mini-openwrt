@@ -22,7 +22,7 @@ config wifi-device 'radio1'
 	option band '2g'
 	option htmode 'HT20'
 	option country 'CN'
-	option disabled '0'
+	option disabled '1'
 
 config wifi-iface 'default_radio1'
 	option device 'radio1'
