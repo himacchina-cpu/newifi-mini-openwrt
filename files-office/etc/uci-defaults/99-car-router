@@ -8,21 +8,13 @@ uci set network.lan.ipaddr='192.168.123.1'
 uci set network.lan.ipv6='1'
 uci set network.lan.ip6assign='64'
 
-# 办公室 WAN 口 (DHCP, 仅走 192.168.202.x 直连局域网, 不走默认网关/DNS)
+# 办公室 WAN 口 (DHCP 只取 IPv4, 不开 IPv6, 仅走 192.168.202.x 直连局域网, 不走默认网关/DNS)
 uci set network.wan.proto='dhcp'
 uci set network.wan.disabled='0'
+uci set network.wan.ipv6='0'
 uci set network.wan.defaultroute='0'
 uci set network.wan.peerdns='0'
-
-# 办公室 WAN6 口 (DHCPv6, 仅走办公室直连 IPv6 前缀, 不走 ::/0 默认网关/DNS)
-uci set network.wan6=interface
-uci set network.wan6.proto='dhcpv6'
-uci set network.wan6.device='eth0.2'
-uci set network.wan6.disabled='0'
-uci set network.wan6.defaultroute='0'
-uci set network.wan6.peerdns='0'
-uci set network.wan6.reqaddress='try'
-uci set network.wan6.reqprefix='no'
+uci -q delete network.wan6
 
 # USB 网卡负责全部外网默认路由
 uci set network.usbwan=interface
@@ -48,9 +40,9 @@ uci set dhcp.lan.ra_management='1'
 uci set dhcp.lan.force='1'
 uci commit dhcp
 
-# 4. 防火墙：wan/wan6/usbwan/usbwan2 加入 wan 区域并开启流卸载与 NAT，放行 mDNS/SSDP 组播
+# 4. 防火墙：wan/usbwan/usbwan2 加入 wan 区域并开启流卸载与 NAT，放行 mDNS/SSDP 组播
 uci set firewall.@defaults[0].flow_offloading='1'
-uci set firewall.@zone[1].network='wan wan6 usbwan usbwan2'
+uci set firewall.@zone[1].network='wan usbwan usbwan2'
 uci set firewall.@zone[1].masq='1'
 
 uci set firewall.mdns_in=rule
