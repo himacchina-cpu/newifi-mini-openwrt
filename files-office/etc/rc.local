@@ -36,10 +36,14 @@
   }
 
   ensure_wan usbwan usb0
+  ensure_wan usbwan6 usb0
   ensure_wan usbwan2 eth1
+  ensure_wan usbwan2_6 eth1
   sleep 6
   ensure_wan usbwan usb0
+  ensure_wan usbwan6 usb0
   ensure_wan usbwan2 eth1
+  ensure_wan usbwan2_6 eth1
 ) &
 
 exit 0
