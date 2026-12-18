@@ -1,0 +1,17 @@
+# IPv6 NAT66: allow LAN ULA clients to reach office LAN (wan6/eth0.2) and USB tethering (usb0/eth1)
+ip6tables -t nat -C POSTROUTING -o eth0.2 -j MASQUERADE 2>/dev/null || \
+  ip6tables -t nat -A POSTROUTING -o eth0.2 -j MASQUERADE
+ip6tables -t nat -C POSTROUTING -o usb0 -j MASQUERADE 2>/dev/null || \
+  ip6tables -t nat -A POSTROUTING -o usb0 -j MASQUERADE
+ip6tables -t nat -C POSTROUTING -o eth1 -j MASQUERADE 2>/dev/null || \
+  ip6tables -t nat -A POSTROUTING -o eth1 -j MASQUERADE
+
+# Allow mDNS (224.0.0.251:5353) and SSDP (239.255.255.250:1900) forwarding between br-lan and eth0.2
+iptables -C FORWARD -i br-lan -o eth0.2 -d 224.0.0.251 -p udp --dport 5353 -j ACCEPT 2>/dev/null || \
+  iptables -I FORWARD -i br-lan -o eth0.2 -d 224.0.0.251 -p udp --dport 5353 -j ACCEPT
+iptables -C FORWARD -i eth0.2 -o br-lan -d 224.0.0.251 -p udp --dport 5353 -j ACCEPT 2>/dev/null || \
+  iptables -I FORWARD -i eth0.2 -o br-lan -d 224.0.0.251 -p udp --dport 5353 -j ACCEPT
+iptables -C FORWARD -i br-lan -o eth0.2 -d 239.255.255.250 -p udp --dport 1900 -j ACCEPT 2>/dev/null || \
+  iptables -I FORWARD -i br-lan -o eth0.2 -d 239.255.255.250 -p udp --dport 1900 -j ACCEPT
+iptables -C FORWARD -i eth0.2 -o br-lan -d 239.255.255.250 -p udp --dport 1900 -j ACCEPT 2>/dev/null || \
+  iptables -I FORWARD -i eth0.2 -o br-lan -d 239.255.255.250 -p udp --dport 1900 -j ACCEPT
