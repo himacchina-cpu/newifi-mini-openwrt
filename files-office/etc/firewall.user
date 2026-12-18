@@ -1,6 +1,4 @@
-# IPv6 NAT66: allow LAN ULA clients to reach office LAN (wan6/eth0.2) and USB tethering (usb0/eth1)
-ip6tables -t nat -C POSTROUTING -o eth0.2 -j MASQUERADE 2>/dev/null || \
-  ip6tables -t nat -A POSTROUTING -o eth0.2 -j MASQUERADE
+# IPv6 NAT66: allow LAN clients to use USB tethering IPv6 (usb0/eth1)
 ip6tables -t nat -C POSTROUTING -o usb0 -j MASQUERADE 2>/dev/null || \
   ip6tables -t nat -A POSTROUTING -o usb0 -j MASQUERADE
 ip6tables -t nat -C POSTROUTING -o eth1 -j MASQUERADE 2>/dev/null || \
