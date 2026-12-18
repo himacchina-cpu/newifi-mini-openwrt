@@ -1,0 +1,7 @@
+#!/bin/sh
+# Skip 2s failsafe key wait for faster car boot (Breed is available for recovery)
+fs_wait_for_key() {
+	return 0
+}
+
+boot_hook_add preinit_main fs_wait_for_key
