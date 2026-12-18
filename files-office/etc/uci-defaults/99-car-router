@@ -1,0 +1,215 @@
+#!/bin/sh
+
+# 1. 设置 root 密码为 root
+printf "root\nroot\n" | passwd root >/dev/null 2>&1
+
+# 2. 网络配置：LAN 192.168.123.1 (开启 IPv6), WAN/WAN6 连接办公室 192.168.202.x (不接管默认路由和 DNS), USB 口负责外网
+uci set network.lan.ipaddr='192.168.123.1'
+uci set network.lan.ipv6='1'
+uci set network.lan.ip6assign='64'
+
+# 办公室 WAN 口 (DHCP, 仅走 192.168.202.x 直连局域网, 不走默认网关/DNS)
+uci set network.wan.proto='dhcp'
+uci set network.wan.disabled='0'
+uci set network.wan.defaultroute='0'
+uci set network.wan.peerdns='0'
+
+# 办公室 WAN6 口 (DHCPv6, 仅走办公室直连 IPv6 前缀, 不走 ::/0 默认网关/DNS)
+uci set network.wan6=interface
+uci set network.wan6.proto='dhcpv6'
+uci set network.wan6.device='eth0.2'
+uci set network.wan6.disabled='0'
+uci set network.wan6.defaultroute='0'
+uci set network.wan6.peerdns='0'
+uci set network.wan6.reqaddress='try'
+uci set network.wan6.reqprefix='no'
+
+# USB 网卡负责全部外网默认路由
+uci set network.usbwan=interface
+uci set network.usbwan.proto='dhcp'
+uci set network.usbwan.device='usb0'
+uci set network.usbwan.ipv6='1'
+uci set network.usbwan.metric='10'
+uci set network.usbwan.auto='0'
+
+uci set network.usbwan2=interface
+uci set network.usbwan2.proto='dhcp'
+uci set network.usbwan2.device='eth1'
+uci set network.usbwan2.ipv6='1'
+uci set network.usbwan2.metric='20'
+uci set network.usbwan2.auto='0'
+uci commit network
+
+# 3. DHCP 与 IPv6 (无黑名单，保留 force=1 快速启动)
+uci set dhcp.lan.dhcpv6='server'
+uci set dhcp.lan.ra='server'
+uci set dhcp.lan.ndp='disabled'
+uci set dhcp.lan.ra_management='1'
+uci set dhcp.lan.force='1'
+uci commit dhcp
+
+# 4. 防火墙：wan/wan6/usbwan/usbwan2 加入 wan 区域并开启流卸载与 NAT，放行 mDNS/SSDP 组播
+uci set firewall.@defaults[0].flow_offloading='1'
+uci set firewall.@zone[1].network='wan wan6 usbwan usbwan2'
+uci set firewall.@zone[1].masq='1'
+
+uci set firewall.mdns_in=rule
+uci set firewall.mdns_in.name='Allow-mDNS-Office'
+uci set firewall.mdns_in.src='wan'
+uci set firewall.mdns_in.proto='udp'
+uci set firewall.mdns_in.dest_port='5353'
+uci set firewall.mdns_in.target='ACCEPT'
+
+uci set firewall.ssdp_in=rule
+uci set firewall.ssdp_in.name='Allow-SSDP-Office'
+uci set firewall.ssdp_in.src='wan'
+uci set firewall.ssdp_in.proto='udp'
+uci set firewall.ssdp_in.dest_port='1900'
+uci set firewall.ssdp_in.target='ACCEPT'
+
+uci set firewall.fwuser=include
+uci set firewall.fwuser.path='/etc/firewall.user'
+uci set firewall.fwuser.reload='1'
+uci commit firewall
+
+# 5. 系统与指示灯：移除静态 USB/INTERNET/WIFI5G 绑定，交由 99-usb-led 动态管理
+uci -q delete system.led_internet
+uci -q delete system.led_usb
+uci -q delete system.led_wifi5g
+uci commit system
+
+# 6. 添加中兴 F31 Pro (19d2:0548 -> 0581) 模式切换规则
+if [ -f /etc/usb-mode.json ] && ! grep -q '"19d2:0548"' /etc/usb-mode.json; then
+  cp /etc/usb-mode.json /tmp/usb-mode.json.bak
+  awk '
+    /"19d2:0003": \{/ && !done {
+      print "\t\t\"19d2:0548\": {"
+      print "\t\t\t\"*\": {"
+      print "\t\t\t\t\"t_vendor\": 6610,"
+      print "\t\t\t\t\"t_product\": [ 1409 ],"
+      print "\t\t\t\t\"mode\": \"StandardEject\","
+      print "\t\t\t\t\"msg\": [  ]"
+      print "\t\t\t}"
+      print "\t\t},"
+      done=1
+    }
+    { print }
+  ' /tmp/usb-mode.json.bak > /etc/usb-mode.json
+  jsonfilter -i /etc/usb-mode.json -e '@.devices["19d2:0548"]' >/dev/null 2>&1 || \
+    cp /tmp/usb-mode.json.bak /etc/usb-mode.json
+  rm -f /tmp/usb-mode.json.bak
+fi
+
+# 7. 禁用冗余开机服务，启用 avahi-daemon 与 smcroute
+/etc/init.d/ucitrack disable 2>/dev/null || true
+/etc/init.d/cron disable 2>/dev/null || true
+/etc/init.d/sysntpd disable 2>/dev/null || true
+/etc/init.d/gpio_switch disable 2>/dev/null || true
+/etc/init.d/sysfixtime disable 2>/dev/null || true
+/etc/init.d/bootcount disable 2>/dev/null || true
+/etc/init.d/avahi-daemon enable 2>/dev/null || true
+/etc/init.d/smcroute enable 2>/dev/null || true
+
+# 8. 优化开机服务顺序
+set_svc_start() {
+  local svc="$1"
+  local prio="$2"
+  if [ -f "/etc/init.d/$svc" ]; then
+    sed -i "s/^START=.*/START=$prio/" "/etc/init.d/$svc"
+    /etc/init.d/"$svc" disable 2>/dev/null || true
+    /etc/init.d/"$svc" enable 2>/dev/null || true
+  fi
+}
+set_svc_start sysctl 13
+set_svc_start log 14
+set_svc_start firewall 18
+set_svc_start dropbear 90
+set_svc_start system 91
+set_svc_start usbmode 92
+set_svc_start dnsmasq 93
+set_svc_start urandom_seed 97
+
+/etc/init.d/wpad disable 2>/dev/null || true
+/etc/init.d/network disable 2>/dev/null || true
+
+# 9. /etc/init.d/boot 末尾并行预热 CN 监管域并启动 wpad + network
+if [ -f /etc/init.d/boot ] && ! grep -q 'iw reg set CN' /etc/init.d/boot; then
+  awk '
+    /\/sbin\/reload_config/ {
+      print
+      print ""
+      print "\t# pre-warm regulatory country in background (speeds up hostapd COUNTRY_UPDATE)"
+      print "\t( /usr/sbin/iw reg set CN 2>/dev/null & )"
+      print ""
+      print "\t# start wpad + network in parallel (skip per-script procd dispatch delay)"
+      print "\t/etc/init.d/wpad start &"
+      print "\t/etc/init.d/network start &"
+      print "\twait"
+      next
+    }
+    { print }
+  ' /etc/init.d/boot > /tmp/boot.new && mv /tmp/boot.new /etc/init.d/boot && chmod +x /etc/init.d/boot
+fi
+
+# 10. 简化 /etc/init.d/network 的 init_switch() 为空操作
+if [ -f /etc/init.d/network ] && grep -q 'include /lib/network' /etc/init.d/network; then
+  awk '
+    /^init_switch\(\)/ {
+      print "init_switch() {"
+      print "\t:"
+      print "}"
+      in_sw=1
+      next
+    }
+    {
+      if (in_sw) {
+        if (/^\}/) in_sw=0
+        next
+      }
+      print
+    }
+  ' /etc/init.d/network > /tmp/network.new && mv /tmp/network.new /etc/init.d/network && chmod +x /etc/init.d/network
+fi
+
+# 11. 优化 dnsmasq：取消开机 BOOT=1 跳过 DHCP，并加 guard 防止 wlan0 入桥触发多余重启
+if [ -f /etc/init.d/dnsmasq ] && ! grep -q 'EXTRA_COMMANDS="guard"' /etc/init.d/dnsmasq; then
+  awk '
+    /^PROG=\/usr\/sbin\/dnsmasq$/ {
+      print
+      print "EXTRA_COMMANDS=\"guard\""
+      next
+    }
+    /^add_interface_trigger\(\)$/ {
+      print "guard()"
+      print "{"
+      print "\tlocal lan_ip subnet"
+      print "\tlan_ip=$(uci -q get network.lan.ipaddr)"
+      print "\tsubnet=\"${lan_ip%.*}.\""
+      print "\tif pidof dnsmasq >/dev/null 2>&1 && grep -q \"^dhcp-range=set:lan,${subnet}\" /var/etc/dnsmasq.conf.* 2>/dev/null; then"
+      print "\t\treturn 0"
+      print "\tfi"
+      print "\treload \"$@\""
+      print "}"
+      print ""
+      in_trig=1
+    }
+    /^boot\(\)$/ {
+      in_boot=1
+    }
+    {
+      if (in_trig && /\/etc\/init\.d\/dnsmasq reload/) {
+        sub(/\/etc\/init\.d\/dnsmasq reload/, "/etc/init.d/dnsmasq guard")
+      }
+      if (in_trig && /^\}/) in_trig=0
+      if (in_boot && /^\tBOOT=1$/) {
+        print "\tif pidof dnsmasq >/dev/null 2>&1 && grep -q \"^dhcp-range=\" /var/etc/dnsmasq.conf.* 2>/dev/null; then return 0; fi"
+        print "\t# BOOT=1"
+        in_boot=0
+        next
+      }
+      print
+    }
+  ' /etc/init.d/dnsmasq > /tmp/dnsmasq.new && mv /tmp/dnsmasq.new /etc/init.d/dnsmasq && chmod +x /etc/init.d/dnsmasq
+fi
+
+exit 0
